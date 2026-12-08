@@ -66,31 +66,35 @@ ___________.__        __           .__    ___ _____________    ________
 
 	fmt.Printf("Test OIB: %s\n", testOIB)
 
-	// Decode the base64 certificate
 	certData, err := base64.StdEncoding.DecodeString(certBase64)
 	if err != nil {
 		fmt.Printf("Failed to decode base64 certificate: %v\n", err)
 		os.Exit(1)
 	}
-
-	// Create a temporary file to store the certificate
-	tempDir := os.TempDir()
+	tempDir, err := os.MkdirTemp("", "fiskalhrgo-test-")
+	if err != nil {
+		fmt.Printf("Failed to create certificate temp directory: %v\n", err)
+		os.Exit(1)
+	}
 	certPath = filepath.Join(tempDir, "fiskal.p12")
-	err = os.WriteFile(certPath, certData, 0644)
+	err = os.WriteFile(certPath, certData, 0600)
 	if err != nil {
 		fmt.Printf("Failed to write certificate to temp file: %v\n", err)
+		cleanupTestCertificate(tempDir)
 		os.Exit(1)
 	}
 
 	testEntity, err = NewFiskalEntity(testOIB, true, "TEST3", true, true, true, certPath, certPassword)
 	if err != nil {
 		fmt.Printf("Failed to create FiskalEntity: %v\n", err)
+		cleanupTestCertificate(tempDir)
 		os.Exit(1)
 	}
 	// Tagged Linux CI must verify actual CIS DEMO responses, not use the
 	// intentional portable verification bypass. No new secrets are required.
 	if err := testEntity.SetUseLibxml2(Libxml2Available()); err != nil {
 		fmt.Printf("Failed to configure XML backend: %v\n", err)
+		cleanupTestCertificate(tempDir)
 		os.Exit(1)
 	}
 	fmt.Printf("Native XML verification enabled: %v\n", testEntity.UseLibxml2())
@@ -98,9 +102,19 @@ ___________.__        __           .__    ___ _____________    ________
 	fmt.Println("Running tests...")
 	// Run tests
 	code := m.Run()
+	cleanupTestCertificate(tempDir)
 
 	// Exit with the code returned by m.Run()
 	os.Exit(code)
+}
+
+func cleanupTestCertificate(tempDir string) {
+	if tempDir != "" {
+		if err := os.RemoveAll(tempDir); err != nil {
+			fmt.Printf("Failed to remove certificate temp directory: %v\n", err)
+			os.Exit(1)
+		}
+	}
 }
 
 func TestCertOutput(t *testing.T) {
@@ -137,20 +151,13 @@ func TestGenerateZKI(t *testing.T) {
 	t.Logf("Generated ZKI: %s", zki)
 }
 
-// Note: The ZKI (Protection Code) is dependent on the private key used during its generation.
-// Any change in the private key will result in a different ZKI, even with the same input data.
-// The ZKI generated in this test is based on a specific known certificate and corresponding data.
-//
-// For external contributors: It is normal for this test to fail if you do not have the required test certificate.
-// You can specify a different ZKI to check against using the FISKALHRGO_TEST_KNOWN_ZKI environment variable.
-// Alternatively, you can allow this test to fail locally. This test should pass successfully in the official
-// GitHub repository and CI environment, where the correct test certificate is available.
-
+// TestKnownZKI checks a fixed vector for the configured certificate's private key.
+// The historical timestamp is test data, not the date of an actual invoice.
 func TestKnownZKI(t *testing.T) {
 	if os.Getenv("FISKALHRGO_TEST_KNOWN_ZKI") == "" {
 		t.Skip("Skipping TestKnownZKI because FISKALHRGO_TEST_KNOWN_ZKI environment variable is not set")
 	}
-	t.Logf("Testing Known LDT ZKI generation...")
+	t.Logf("Testing known ZKI generation...")
 
 	expectedZKI := os.Getenv("FISKALHRGO_TEST_KNOWN_ZKI") // This is the ZKI for the test certificate
 

@@ -106,6 +106,8 @@ With native mode enabled, signed CIS responses are checked automatically during 
 
 Updated DEMO and production CIS certificate bundles are embedded in the library. For the selected environment, the library validates the bundled chains and selects the newest currently valid certificate. Bundles are not downloaded or refreshed at runtime; keep the library up to date for certificate rotations.
 
+FINA and AKD client P12 certificates are supported. The taxpayer OIB is read from FINA's `O=HR<OIB>` field or AKD's `organizationIdentifier=VATHR-<OIB>` field; malformed or conflicting OIBs are rejected.
+
 You still need your own valid fiscalization P12 certificate and password. DEMO mode requires a DEMO certificate; the issuer OIB must match it. Never commit private keys, P12 files, or passwords.
 
 ## Usage
@@ -277,6 +279,9 @@ The suite includes **live CIS DEMO requests and invoice submissions**, including
 | `CIS_P12_BASE64` | Single-line base64-encoded DEMO P12 certificate |
 | `FISKALHRGO_TEST_CERT_PASSWORD` | P12 password |
 | `FISKALHRGO_TEST_CERT_OIB` | Valid OIB matching the certificate; also used as the DEMO operator OIB |
+| `FISKALHRGO_TEST_KNOWN_ZKI` | Optional expected ZKI for the configured certificate and the fixed test vector; the test skips when unset |
+
+The known-ZKI test uses the configured OIB, timestamp `17.05.2024 16:00:38`, invoice number `13`, location `TEST3`, device `1`, and amount `90.00`. This historical timestamp is synthetic test data, not an actual invoice date.
 
 If you have the local setup script, source it in the same shell before testing:
 
