@@ -7,6 +7,7 @@ package fiskalhrgo
 import (
 	"crypto/rsa"
 	"crypto/x509"
+	"encoding/asn1"
 	"fmt"
 	"os"
 	"strings"
@@ -129,7 +130,9 @@ func (cm *certManager) decodeP12Cert(certPath string, password string) error {
 		return fmt.Errorf("error extracting OIB: %v", err)
 	}
 	cm.certOIB = oib
-	cm.certORG = certificate.Subject.Organization[0]
+	if len(certificate.Subject.Organization) > 0 {
+		cm.certORG = certificate.Subject.Organization[0]
+	}
 
 	cm.init_ok = true
 
@@ -142,21 +145,51 @@ func (cm *certManager) getCertOIB() (string, error) {
 		return "", fmt.Errorf("certificate not loaded")
 	}
 
-	// Extract the subject's organization (O) and country (C) fields
-	organization := cm.publicCert.Subject.Organization
-	country := cm.publicCert.Subject.Country
-
-	if len(organization) == 0 || len(country) == 0 {
-		return "", fmt.Errorf("organization or country fields missing in certificate")
+	var oib string
+	addOIB := func(value string) error {
+		if !ValidateOIB(value) {
+			return fmt.Errorf("invalid OIB in certificate subject")
+		}
+		if oib != "" && oib != value {
+			return fmt.Errorf("conflicting OIBs in certificate subject")
+		}
+		oib = value
+		return nil
 	}
 
-	// Try to extract the OIB by splitting the organization field at the country field
-	ex := strings.Split(organization[0], country[0])
-	if len(ex) < 2 {
-		return "", fmt.Errorf("failed to extract OIB from certificate")
+	// AKD stores the organization's OIB in the X.520 organizationIdentifier.
+	for _, name := range cm.publicCert.Subject.Names {
+		if !name.Type.Equal(asn1.ObjectIdentifier{2, 5, 4, 97}) {
+			continue
+		}
+		value, ok := name.Value.(string)
+		if !ok || !strings.HasPrefix(strings.TrimSpace(value), "VATHR-") {
+			return "", fmt.Errorf("unsupported organizationIdentifier in certificate subject")
+		}
+		if err := addOIB(strings.TrimPrefix(strings.TrimSpace(value), "VATHR-")); err != nil {
+			return "", err
+		}
 	}
 
-	return ex[1], nil
+	// Legacy FINA certificates use O=HR followed by the taxpayer's OIB.
+	for _, country := range cm.publicCert.Subject.Country {
+		if country != "HR" {
+			continue
+		}
+		for _, organization := range cm.publicCert.Subject.Organization {
+			value := strings.TrimSpace(organization)
+			if !strings.HasPrefix(value, "HR") || len(value) <= 2 || value[2] < '0' || value[2] > '9' {
+				continue
+			}
+			if err := addOIB(strings.TrimPrefix(value, "HR")); err != nil {
+				return "", err
+			}
+		}
+	}
+	if oib == "" {
+		return "", fmt.Errorf("failed to extract OIB from certificate subject")
+	}
+	return oib, nil
 }
 
 func (cm *certManager) displayCertInfoText() string {

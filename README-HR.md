@@ -106,6 +106,8 @@ Kada je izvorna podrška uključena, potpisi CIS odgovora automatski se provjera
 
 Ažurirani DEMO i produkcijski CIS certifikati ugrađeni su u biblioteku. Za odabrano okruženje biblioteka provjerava ugrađene certifikacijske lance i odabire najnoviji trenutačno važeći certifikat. Certifikati se ne preuzimaju niti osvježavaju tijekom rada; ažurirajte biblioteku radi zamjene CIS certifikata.
 
+Podržani su klijentski P12 certifikati FINA-e i AKD-a. OIB obveznika čita se iz FINA polja `O=HR<OIB>` ili AKD polja `organizationIdentifier=VATHR-<OIB>`; neispravni ili proturječni OIB-i odbijaju se.
+
 I dalje trebate vlastiti važeći fiskalni P12 certifikat i lozinku. DEMO način rada zahtijeva DEMO certifikat, a OIB izdavatelja mora mu odgovarati. Privatne ključeve, P12 datoteke i lozinke nikada nemojte spremati u repozitorij.
 
 ## Korištenje
@@ -277,6 +279,9 @@ Testovi uključuju **stvarne zahtjeve CIS DEMO servisu i slanje računa**, uklju
 | `CIS_P12_BASE64` | DEMO P12 certifikat kodiran kao jednolinijski base64 niz |
 | `FISKALHRGO_TEST_CERT_PASSWORD` | Lozinka P12 certifikata |
 | `FISKALHRGO_TEST_CERT_OIB` | Važeći OIB koji odgovara certifikatu; koristi se i kao OIB operatera u DEMO testovima |
+| `FISKALHRGO_TEST_KNOWN_ZKI` | Neobavezan očekivani ZKI za odabrani certifikat i fiksne testne podatke; test se preskače ako nije postavljen |
+
+Test poznatog ZKI-ja koristi postavljeni OIB, vrijeme `17.05.2024 16:00:38`, broj računa `13`, poslovni prostor `TEST3`, uređaj `1` i iznos `90.00`. Povijesno vrijeme služi samo kao testni podatak, a ne datum stvarnog računa.
 
 Ako imate lokalnu skriptu za postavljanje okruženja, učitajte je u istoj ljusci prije testiranja:
 
